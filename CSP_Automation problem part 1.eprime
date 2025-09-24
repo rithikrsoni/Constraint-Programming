@@ -1,0 +1,129 @@
+language ESSENCE' 1.0
+
+given nrows, ncols : int(1..)
+
+given nrobots : int(1..)
+given robot_pos : matrix indexed by [int(1..nrobots), int(1..2)] of int(1..nrows, 1..ncols)
+
+given ntasks : int(1..)
+given task_obj : matrix indexed by [int(1..ntasks)] of int(1..ntasks)
+given task_dest : matrix indexed by [int(1..ntasks), int(1..2)] of int(1..nrows, 1..ncols)
+
+given time_limit : int(1..)
+
+given map : matrix indexed by [int(1..nrows), int(1..ncols)] of int(-1..)
+
+find robotHasItem: matrix indexed by[int(1..nrobots), int(0..time_limit)] of int(0..ntasks)
+find robotDirection: matrix indexed by [int(1..nrobots), int(1..time_limit)] of int(0..4)
+find robotAction: matrix indexed by[int(1..nrobots),int(0..time_limit)]of int(-1..1)
+find robotPathRow : matrix indexed by [int(1..nrobots), int(0..time_limit)] of int(1..nrows)
+find robotPathCol : matrix indexed by [int(1..nrobots), int(0..time_limit)] of int(1..ncols)
+
+
+$  down= 1,  up = 2 , right = 3 , left = 4 ,  wait = 0 
+
+such that
+$Movement
+    forAll r : int(1..nrobots) .
+        forAll t : int(1..time_limit) .
+            (
+                robotDirection[r, t] = 0 /\
+                robotPathRow[r, t] = robotPathRow[r, t - 1] /\
+                robotPathCol[r, t] = robotPathCol[r, t - 1]
+            ) \/            
+            (
+                robotDirection[r, t] = 1 /\
+                robotPathRow[r, t] = robotPathRow[r, t - 1] + 1 /\
+                robotPathCol[r, t] = robotPathCol[r, t - 1]
+            ) \/
+            (
+                robotDirection[r, t] = 2 /\
+                robotPathRow[r, t] = robotPathRow[r, t - 1] - 1 /\
+                robotPathCol[r, t] = robotPathCol[r, t - 1]  
+            ) \/
+            (
+                robotDirection[r, t] = 3 /\
+                robotPathRow[r, t] = robotPathRow[r, t - 1] /\
+                robotPathCol[r, t] = robotPathCol[r, t - 1] + 1 
+                
+            ) \/
+            (
+                robotDirection[r, t] = 4 /\
+                robotPathRow[r, t] = robotPathRow[r, t - 1 ] /\
+                robotPathCol[r, t] = robotPathCol[r, t - 1] - 1
+            ),
+
+    forAll r1, r2: int(1..nrobots).
+        forAll t: int (1..time_limit) .
+            r1 = r2 \/
+            !(
+                robotPathRow[r1, t] = robotPathRow[r2, t] /\
+                robotPathCol[r1, t] = robotPathCol[r2, t]
+            ),
+
+    forAll r1, r2: int(1..nrobots).
+        forAll t: int (1..time_limit) .
+            r1 = r2 \/
+            !(
+                robotPathRow[r1, t] = robotPathRow[r2, t - 1] /\
+                robotPathCol[r1, t] = robotPathCol[r2, t - 1] /\
+                robotPathRow[r1, t - 1] = robotPathRow[r2, t] /\
+                robotPathCol[r1, t - 1] = robotPathCol[r2, t]
+            ),
+
+$ Initial position
+    forAll r: int(1..nrobots) .
+        robotPathRow[r, 0] = robot_pos[r, 1] /\
+        robotPathCol[r, 0] = robot_pos[r, 2],
+
+    forAll r: int(1..nrobots) .
+        exists task: int(1..ntasks) .
+            robotAction[r, 0] = 1 /\
+            robotHasItem[r, 0] = task_obj[task] /\
+            map[robotPathRow[r, 0], robotPathCol[r, 0]] = task_obj[task] \/
+            robotAction[r, 0] = 0 /\
+            robotHasItem[r, 0] = 0,
+
+$ Impassable check
+    forAll r : int(1..nrobots) .
+        forAll t : int(1..time_limit) .
+        map[robotPathRow[r, t], robotPathCol[r, t]] != -1,
+
+$ Pick up or Drop
+    forAll r: int(1..nrobots).
+        forAll t: int (1..time_limit) . 
+            exists task: int(1..ntasks) .
+                robotAction[r, t] = 1 ->
+                (
+                    map[robotPathRow[r, t], robotPathCol[r, t]] = task_obj[task] /\
+                    robotHasItem[r, t - 1] = 0 /\
+                    robotHasItem[r, t] = task_obj[task]
+                ),
+ 
+    forAll r: int(1..nrobots).
+        forAll t: int (1..time_limit) . 
+            exists task: int(1..ntasks) .
+                robotAction[r, t] = -1 ->
+                (
+                    robotHasItem[r, t - 1] = task_obj[task] /\
+                    robotPathRow[r, t] = task_dest[task, 1] /\
+                    robotPathCol[r, t] = task_dest[task, 2] /\
+                    robotHasItem[r, t] = 0
+                ),
+
+$ Keep holding item
+    forAll r: int(1..nrobots).
+        forAll t: int (1..time_limit) .
+            robotAction[r, t] = 0 ->
+            (
+                robotHasItem[r, t - 1] = robotHasItem[r, t]
+            ),
+
+$ Must go all destinations
+    forAll task: int(1..ntasks) .
+        exists r: int(1..nrobots).
+            exists t: int (1..time_limit) . 
+                robotAction[r, t] = -1 /\
+                robotHasItem[r, t - 1] = task_obj[task] /\
+                robotPathRow[r, t] = task_dest[task, 1] /\
+                robotPathCol[r, t] = task_dest[task, 2]
